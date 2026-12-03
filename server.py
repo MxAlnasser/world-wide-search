@@ -5,6 +5,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import json
+from functools import lru_cache
 import os
 import sys
 from pathlib import Path
@@ -32,13 +33,31 @@ def get_json(url, provider, timeout=25):
         raise RuntimeError(f"{provider} connection failed: {exc.reason}") from exc
 
 
+@lru_cache(maxsize=512)
 def translate(query, source="en", target="ru"):
-    params = urlencode({"q": query, "langpair": f"{source}|{target}"})
-    data = get_json("https://api.mymemory.translated.net/get?" + params, "MyMemory translation")
-    translated = data.get("responseData", {}).get("translatedText", "").strip()
-    if not translated:
-        raise RuntimeError(f"Translation service returned no text for {source}-to-{target} translation.")
-    return translated
+    """Translate via Google's public translate endpoint, with MyMemory as fallback."""
+    params = urlencode({"client": "gtx", "sl": source, "tl": target, "dt": "t", "q": query})
+    google_error = None
+    try:
+        data = get_json("https://translate.googleapis.com/translate_a/single?" + params,
+                        "Google Translate")
+        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+        if translated:
+            return translated
+        google_error = "Google Translate returned no translated text."
+    except (RuntimeError, ValueError, IndexError, TypeError) as exc:
+        google_error = str(exc)
+
+    fallback_params = urlencode({"q": query, "langpair": f"{source}|{target}"})
+    try:
+        data = get_json("https://api.mymemory.translated.net/get?" + fallback_params,
+                        "MyMemory fallback")
+        translated = data.get("responseData", {}).get("translatedText", "").strip()
+        if translated:
+            return translated
+        raise RuntimeError("MyMemory returned no translated text.")
+    except (RuntimeError, ValueError, TypeError) as fallback_error:
+        raise RuntimeError(f"Translation failed. Google: {google_error}; MyMemory fallback: {fallback_error}") from fallback_error
 
 
 def search(engine, query, api_key):

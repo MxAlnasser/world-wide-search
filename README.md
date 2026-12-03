@@ -10,7 +10,7 @@ A small multilingual discovery app: enter a topic, translate it into Russian, se
 4. From this folder, run `python server.py`.
 5. Open [http://localhost:8000](http://localhost:8000).
 
-The app uses the MyMemory translation endpoint for English-to-Russian translation; it requires network access. Keep `.env` private. The search summary is a concise selection of distinct engine snippets, not an AI-generated assessment of the underlying pages. Follow the source links to check claims and context.
+The app uses Google's public translation endpoint first, with MyMemory as a fallback, and caches translations in memory to reduce repeat requests. Translation requires network access. Keep `.env` private. The search summary is a concise selection of distinct engine snippets, not an AI-generated assessment of the underlying pages. Follow the source links to check claims and context.
 
 ## Implementation
 
